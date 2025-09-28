@@ -1,6 +1,6 @@
 #include "Connection.h"
-#include <unistd.h>     // for close(), read()
-#include <sys/socket.h> // for send()
+#include <unistd.h>
+#include <sys/socket.h>
 #include <iostream>
 
 Connection::Connection(int socket_fd) : socket_fd(socket_fd) {}
@@ -13,20 +13,46 @@ Connection::~Connection()
     }
 }
 
-void Connection::handleRequest()
+int Connection::getFd() const
 {
-    char buffer[1024] = {0};
-    int bytes_read = read(socket_fd, buffer, sizeof(buffer));
-    if (bytes_read > 0)
-    {
-        std::string request(buffer, bytes_read);
-        std::cout << "Received request:\n"
-                  << request << std::endl;
+    return socket_fd;
+}
 
-        std::string response = "HTTP/1.1 200 OK\r\n"
-                               "Content-Type: text/plain\r\n"
-                               "Content-Length: 12\r\n\r\n"
-                               "Hello World";
-        send(socket_fd, response.c_str(), response.size(), 0);
+bool Connection::handleIO()
+{
+    char temp[1024];
+    int bytes_read = recv(socket_fd, temp, sizeof(temp), 0);
+
+    if (bytes_read <= 0)
+    {
+        // client closed or error
+        return false;
     }
+
+    buffer.append(temp, bytes_read);
+
+    // Check if we've reached end of HTTP headers
+    if (!responded && buffer.find("\r\n\r\n") != std::string::npos)
+    {
+        std::cout << "Request received (fd=" << socket_fd << "):\n"
+                  << buffer << std::endl;
+
+        std::string body = "Hello World";
+        std::string response =
+            "HTTP/1.1 200 OK\r\n"
+            "Content-Type: text/plain\r\n"
+            "Content-Length: " +
+            std::to_string(body.size()) + "\r\n"
+                                          "Connection: close\r\n"
+                                          "\r\n" +
+            body;
+
+        send(socket_fd, response.c_str(), response.size(), 0);
+        responded = true;
+
+        // For now, close after responding
+        return false;
+    }
+
+    return true; // keep alive until we send response
 }

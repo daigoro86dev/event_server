@@ -1,26 +1,29 @@
 #ifndef SERVER_H
 #define SERVER_H
 
-#include "EventLoop.h"
 #include <netinet/in.h>
-#include <string>
+#include <vector>
+#include <memory>
+#include "Connection.h"
 
 class Server
 {
 public:
-    Server(EventLoop &loop, int port);
+    Server(int port);
     ~Server();
 
     void start();
     void stop();
+    void runOnce(); // process one iteration of events
 
 private:
     int port;
     int server_fd;
-    EventLoop &loop;
     bool running;
 
-    void acceptConnections();
+    std::vector<std::unique_ptr<Connection>> connections;
+
+    void acceptConnection();
 };
 
 #endif // SERVER_H

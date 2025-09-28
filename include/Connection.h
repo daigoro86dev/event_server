@@ -6,13 +6,16 @@
 class Connection
 {
 public:
-    Connection(int socket_fd);
+    explicit Connection(int socket_fd);
     ~Connection();
 
-    void handleRequest();
+    int getFd() const;
+    bool handleIO(); // returns false if connection should close
 
 private:
     int socket_fd;
+    std::string buffer;
+    bool responded = false;
 };
 
 #endif // CONNECTION_H
